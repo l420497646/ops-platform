@@ -1,0 +1,94 @@
+# =============================================================================
+# AI Ops Platform - Minimal Docker Compose (Frontend + Backend Only)
+# 智能运维平台 - 最小化 Docker Compose (仅前后端)
+# =============================================================================
+# 
+# 功能描述 / Function Description:
+# - 仅部署前后端服务 / Deploys only frontend and backend services
+# - 数据库使用外部服务 / Uses external database services
+# - 适合生产环境 / Suitable for production environments
+# - 支持MySQL和PostgreSQL / Supports both MySQL and PostgreSQL
+#
+# 使用方法 / Usage:
+#   # 使用外部MySQL
+#   cp .env.mysql.example .env
+#   # 编辑 .env 设置数据库连接信息
+#   docker-compose -f docker-compose.minimal.yml up -d --build
+#
+#   # 使用外部PostgreSQL
+#   cp .env.postgres.example .env
+#   docker-compose -f docker-compose.minimal.yml up -d --build
+#
+# @author AI Ops Team
+# @version 1.0.0
+# @license MIT
+# @copyright 2024 AI Ops Platform
+#
+
+services:
+  # ========================
+  # Backend Application
+  # ========================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.minimal
+    container_name: ops-platform-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - DJANGO_SETTINGS_MODULE=ops_platform.settings
+      # 数据库配置 (使用外部数据库)
+      - DATABASE_ENGINE=${DATABASE_ENGINE:-django.db.backends.mysql}
+      - DATABASE_HOST=${DATABASE_HOST:-mysql}
+      - DATABASE_PORT=${DATABASE_PORT:-3306}
+      - DATABASE_NAME=${DATABASE_NAME:-ops_platform}
+      - DATABASE_USER=${DATABASE_USER:-ops_user}
+      - DATABASE_PASSWORD=${DATABASE_PASSWORD:-ops_password}
+      # Redis配置 (使用外部Redis)
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - USE_REDIS=${USE_REDIS:-true}
+      # 应用配置
+      - SECRET_KEY=${SECRET_KEY:-dev-secret-key-change-in-production}
+      - DEBUG=${DEBUG:-False}
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-*}
+    networks:
+      - ops-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/alerts/health/')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ========================
+  # Frontend Application
+  # ========================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.minimal
+    container_name: ops-platform-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - API_URL=http://backend:8000
+      - NODE_ENV=production
+    depends_on:
+      - backend
+    networks:
+      - ops-network
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--timeout=5", "--tries=1", "http://localhost:80/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+networks:
+  ops-network:
+    driver: bridge

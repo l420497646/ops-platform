@@ -1,0 +1,82 @@
+# =============================================================================
+# AI Ops Platform - Docker Compose Simple Environment
+# 智能运维平台 - Docker Compose 简化环境
+# =============================================================================
+# 
+# 功能描述 / Function Description:
+# - 最小化服务编排 / Minimal Service Orchestration
+# - 核心服务配置 / Core Service Configuration
+# - 快速启动配置 / Quick Startup Configuration
+# - 开发测试环境 / Development Testing Environment
+#
+# 使用方法 / Usage:
+#   docker-compose -f docker-compose.simple.yml up -d
+#
+# @author AI Ops Team
+# @version 1.0.0
+# @license MIT
+# @copyright 2024 AI Ops Platform
+#
+
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: ops-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ops_platform
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ops_platform"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: ops-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ops-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_SETTINGS_MODULE: ops_platform.settings
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/ops_platform
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - ops-network
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import sys; import urllib.request; sys.exit(0) if urllib.request.urlopen(\\\"http://localhost:8000/api/v1/alerts/health/\\\") else 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+networks:
+  ops-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:

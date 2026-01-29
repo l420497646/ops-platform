@@ -1,0 +1,202 @@
+# =============================================================================
+# AI Ops Platform - Docker Compose Development Environment
+# 智能运维平台 - Docker Compose 开发环境
+# =============================================================================
+# 
+# 功能描述 / Function Description:
+# - 开发环境服务编排 / Development Environment Service Orchestration
+# - 后端服务配置 / Backend Service Configuration
+# - 前端服务配置 / Frontend Service Configuration
+# - 数据库服务配置 / Database Service Configuration
+# - 缓存服务配置 / Cache Service Configuration
+# - 搜索引擎配置 / Search Engine Configuration
+# - 监控服务配置 / Monitoring Service Configuration
+#
+# 使用方法 / Usage:
+#   docker-compose up -d
+#   docker-compose down -v  # 清理数据卷 / Clean up volumes
+#
+# @author AI Ops Team
+# @version 1.0.0
+# @license MIT
+# @copyright 2024 AI Ops Platform
+#
+
+services:
+  # ========================
+  # Backend Application
+  # ========================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ops-platform-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - DJANGO_SETTINGS_MODULE=ops_platform.settings
+      - DATABASE_URL=postgresql://postgres:ops_password@postgres:5432/ops_platform
+      - REDIS_URL=redis://redis:6379/0
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - SECRET_KEY=${SECRET_KEY:-dev-secret-key-change-in-production}
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-*}
+    depends_on:
+      - postgres
+      - redis
+      - elasticsearch
+    networks:
+      - ops-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/alerts/health/')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ========================
+  # Frontend Application
+  # ========================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ops-platform-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - ops-network
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--timeout=5", "--tries=1", "http://localhost:80/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ========================
+  # PostgreSQL Database with TimescaleDB Extension
+  # ========================
+  postgres:
+    image: postgres:15-alpine
+    container_name: ops-platform-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=ops_platform
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=ops_password
+      - POSTGRES_INITDB_ARGS=--max-connections=200
+      - TZ=UTC
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - ops-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ops_platform"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ========================
+  # Redis Cache
+  # ========================
+  redis:
+    image: redis:7-alpine
+    container_name: ops-platform-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - ops-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ========================
+  # Elasticsearch
+  # ========================
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: ops-platform-elasticsearch
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - bootstrap.memory_lock=true
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+    networks:
+      - ops-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl", "-s", "http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 10s
+
+  # ========================
+  # Monitoring Stack
+  # ========================
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    container_name: ops-platform-prometheus
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=15d'
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - ops-network
+    depends_on:
+      - backend
+
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: ops-platform-grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SERVER_ROOT_URL=http://prometheus:9090
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - ops-network
+    depends_on:
+      - prometheus
+
+networks:
+  ops-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  elasticsearch_data:
+  prometheus_data:
+  grafana_data:
