@@ -1,0 +1,682 @@
+"""
+Alert Correlation Module - Groups related alerts for root cause analysis.
+
+Provides sophisticated correlation logic to identify patterns, relationships,
+and potential root causes across multiple alerts.
+"""
+
+import logging
+import hashlib
+import re
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Set, Tuple, Any
+from dataclasses import dataclass, field
+
+from alerts.schema import NormalizedAlert
+
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class CorrelationGroup:
+    """
+    A group of correlated alerts.
+
+    Attributes:
+        group_id: Unique identifier for this correlation group
+        alerts: List of alerts in this group
+        correlation_type: Type of correlation (entity, time, pattern, root_cause, cascading)
+        strength: Correlation strength (0.0 to 1.0)
+        common_attributes: Dict of shared attributes across alerts
+        insights: Textual insights about this correlation
+        first_alert_at: Timestamp of first alert in group
+        last_alert_at: Timestamp of last alert in group
+    """
+    group_id: str
+    alerts: List[NormalizedAlert]
+    correlation_type: str
+    strength: float
+    common_attributes: Dict[str, str] = field(default_factory=dict)  # type: ignore[assignment]
+    insights: str = ''
+    first_alert_at: Optional[datetime] = None
+    last_alert_at: Optional[datetime] = None
+
+    def __post_init__(self):
+        """Initialize computed fields after dataclass creation."""
+        if self.alerts:
+            timestamps = [a.starts_at for a in self.alerts if a.starts_at]
+            if timestamps:
+                self.first_alert_at = min(timestamps)
+                self.last_alert_at = max(timestamps)
+
+    @property
+    def alert_count(self) -> int:
+        """Return the number of alerts in this group."""
+        return len(self.alerts)
+
+    @property
+    def duration_seconds(self) -> Optional[float]:
+        """Return the duration of the alert group in seconds."""
+        if self.first_alert_at and self.last_alert_at:
+            return (self.last_alert_at - self.first_alert_at).total_seconds()
+        return None
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary representation."""
+        return {
+            'group_id': self.group_id,
+            'alerts': [alert.to_dict() for alert in self.alerts],
+            'correlation_type': self.correlation_type,
+            'strength': self.strength,
+            'common_attributes': self.common_attributes,
+            'insights': self.insights,
+            'alert_count': self.alert_count,
+            'first_alert_at': self.first_alert_at.isoformat() if self.first_alert_at else None,
+            'last_alert_at': self.last_alert_at.isoformat() if self.last_alert_at else None,
+            'duration_seconds': self.duration_seconds,
+        }
+
+
+@dataclass
+class CorrelationResult:
+    """
+    Result of alert correlation analysis.
+
+    Attributes:
+        groups: List of correlated alert groups
+        related_pairs: List of pairs of related alerts with their similarity scores
+        statistics: Summary statistics about the correlation analysis
+        insights: High-level insights about the overall correlation pattern
+        metadata: Additional metadata about the correlation process
+    """
+    groups: List[CorrelationGroup] = field(default_factory=list)  # type: ignore[assignment]
+    related_pairs: List[Tuple[str, str, float]] = field(default_factory=list)  # type: ignore[assignment]
+    statistics: Dict[str, Any] = field(default_factory=dict)  # type: ignore[assignment]
+    insights: List[str] = field(default_factory=list)  # type: ignore[assignment]
+    metadata: Dict[str, Any] = field(default_factory=dict)  # type: ignore[assignment]
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary representation."""
+        return {
+            'groups': [group.to_dict() for group in self.groups],
+            'related_pairs': self.related_pairs,
+            'statistics': self.statistics,
+            'insights': self.insights,
+            'metadata': self.metadata,
+        }
+
+
+class AlertCorrelator:
+    """
+    Correlates alerts to identify patterns and relationships.
+
+    Provides multiple correlation strategies:
+    - Entity-based: Alerts affecting the same entity
+    - Time-based: Alerts occurring within the same time window
+    - Pattern-based: Alerts with similar titles/labels
+    - Root cause detection: Identifies likely root cause alerts
+    - Cascading detection: Identifies cascading failures
+
+    Attributes:
+        time_window_seconds: Time window for time-based correlation (default: 300s = 5 min)
+        similarity_threshold: Minimum similarity score for pattern correlation (0.0 to 1.0)
+    """
+
+    def __init__(self, time_window_seconds: int = 300, similarity_threshold: float = 0.7):
+        """
+        Initialize the AlertCorrelator.
+
+        Args:
+            time_window_seconds: Time window for time-based correlation in seconds
+            similarity_threshold: Minimum similarity score for pattern correlation
+        """
+        self.time_window_seconds = time_window_seconds
+        self.similarity_threshold = similarity_threshold
+        logger.info(
+            'AlertCorrelator initialized with time_window=%ds, similarity_threshold=%.2f',
+            time_window_seconds,
+            similarity_threshold
+        )
+
+    def correlate(self, alerts: List[NormalizedAlert]) -> CorrelationResult:
+        """
+        Perform comprehensive correlation analysis on alerts.
+
+        This is the main entry point for correlation. It applies multiple
+        correlation strategies and merges the results.
+
+        Args:
+            alerts: List of normalized alerts to correlate
+
+        Returns:
+            CorrelationResult containing groups, related pairs, and insights
+        """
+        logger.info('Starting correlation analysis for %d alerts', len(alerts))
+
+        if not alerts:
+            return CorrelationResult()
+
+        result = CorrelationResult()
+
+        # Apply different correlation strategies
+        entity_groups = self.group_by_entity(alerts)
+        time_groups = self.group_by_time(alerts)
+        pattern_groups = self.group_by_pattern(alerts)
+
+        # Merge groups, prioritizing stronger correlations
+        merged_groups = self._merge_groups([entity_groups, time_groups, pattern_groups])
+        result.groups = merged_groups
+
+        # Find all related pairs
+        result.related_pairs = self._find_all_related_pairs(alerts)
+
+        # Calculate statistics
+        result.statistics = self._calculate_statistics(alerts, result.groups)
+
+        # Generate insights
+        result.insights = self._generate_insights(alerts, result.groups)
+        result.metadata = {
+            'total_alerts': len(alerts),
+            'groups_found': len(result.groups),
+            'time_window_seconds': self.time_window_seconds,
+            'similarity_threshold': self.similarity_threshold,
+            'analyzed_at': datetime.utcnow().isoformat(),
+        }
+
+        logger.info(
+            'Correlation complete: %d groups, %d related pairs found',
+            len(result.groups),
+            len(result.related_pairs)
+        )
+
+        return result
+
+    def find_related_alerts(self, alert: NormalizedAlert, alerts: List[NormalizedAlert]) -> List[NormalizedAlert]:
+        """
+        Find alerts related to a given alert.
+
+        Uses multiple correlation strategies to find related alerts:
+        - Same entity
+        - Within time window
+        - Similar patterns
+
+        Args:
+            alert: The reference alert
+            alerts: List of alerts to search through
+
+        Returns:
+            List of related alerts sorted by similarity score
+        """
+        related_alerts = []
+
+        for candidate in alerts:
+            # Skip the same alert
+            if candidate.fingerprint == alert.fingerprint:
+                continue
+
+            similarity = self.calculate_similarity(alert, candidate)
+            if similarity >= self.similarity_threshold:
+                related_alerts.append(candidate)
+
+        # Sort by similarity (descending)
+        related_alerts.sort(key=lambda a: self.calculate_similarity(alert, a), reverse=True)
+
+        logger.debug(
+            'Found %d alerts related to %s',
+            len(related_alerts),
+            alert.fingerprint[:8]
+        )
+
+        return related_alerts
+
+    def group_by_entity(self, alerts: List[NormalizedAlert]) -> List[CorrelationGroup]:
+        """
+        Group alerts by entity (host, pod, service, etc.).
+
+        Alerts are grouped if they share the same entity_type and entity_id.
+        This helps identify all alerts affecting a specific component.
+
+        Args:
+            alerts: List of alerts to group
+
+        Returns:
+            List of correlation groups based on entity
+        """
+        logger.debug('Grouping %d alerts by entity', len(alerts))
+
+        entity_groups: Dict[Tuple[str, str], List[NormalizedAlert]] = {}
+
+        for alert in alerts:
+            key = (alert.entity_type, alert.entity_id)
+            if key not in entity_groups:
+                entity_groups[key] = []
+            entity_groups[key].append(alert)
+
+        groups = []
+        for i, ((entity_type, entity_id), entity_alerts) in enumerate(entity_groups.items()):
+            # Only create groups with multiple alerts
+            if len(entity_alerts) < 2:
+                continue
+
+            group_id = f'entity-{i}'
+            common_attributes = {
+                'entity_type': entity_type,
+                'entity_id': entity_id,
+                'alert_count': len(entity_alerts),
+            }
+
+            # Calculate strength based on alert count and severity diversity
+            severities = set(alert.severity for alert in entity_alerts)
+            strength = min(1.0, len(entity_alerts) / 10.0) * (1.0 if len(severities) > 1 else 0.8)
+
+            insights = (
+                f'{len(entity_alerts)} alerts affecting {entity_type} {entity_id}. '
+                f'Severity levels: {", ".join(severities)}. '
+            )
+
+            if len(entity_alerts) >= 5:
+                insights += 'High alert volume suggests potential systemic issue.'
+
+            group = CorrelationGroup(
+                group_id=group_id,
+                alerts=entity_alerts,
+                correlation_type='entity',
+                strength=strength,
+                common_attributes=common_attributes,
+                insights=insights,
+            )
+            groups.append(group)
+
+        logger.debug('Created %d entity-based groups', len(groups))
+        return groups
+
+    def group_by_time(self, alerts: List[NormalizedAlert], time_window_seconds: Optional[int] = None) -> List[CorrelationGroup]:
+        """
+        Group alerts by time proximity.
+
+        Alerts occurring within the same time window are grouped together.
+        This helps identify incident timelines and cascading failures.
+
+        Args:
+            alerts: List of alerts to group
+            time_window_seconds: Override default time window
+
+        Returns:
+            List of correlation groups based on time
+        """
+        window = time_window_seconds or self.time_window_seconds
+        logger.debug('Grouping %d alerts by time (window=%ds)', len(alerts), window)
+
+        if not alerts:
+            return []
+
+        # Sort alerts by timestamp
+        sorted_alerts = sorted(alerts, key=lambda a: a.starts_at)
+
+        groups = []
+        current_group = []
+        window_start = None
+
+        for alert in sorted_alerts:
+            if window_start is None:
+                window_start = alert.starts_at
+                current_group = [alert]
+            elif (alert.starts_at - window_start).total_seconds() <= window:
+                current_group.append(alert)
+            else:
+                # Create group if we have multiple alerts
+                if len(current_group) >= 2:
+                    groups.append(self._create_time_group(current_group, window_start, len(groups)))
+
+                # Start new group
+                window_start = alert.starts_at
+                current_group = [alert]
+
+        # Don't forget the last group
+        if len(current_group) >= 2 and window_start is not None:
+            groups.append(self._create_time_group(current_group, window_start, len(groups)))
+
+        logger.debug('Created %d time-based groups', len(groups))
+        return groups
+
+    def _create_time_group(
+        self,
+        alerts: List[NormalizedAlert],
+        window_start: datetime,
+        index: int
+    ) -> CorrelationGroup:
+        """Helper to create a time-based correlation group."""
+        # Calculate common attributes
+        entities = set(f"{a.entity_type}:{a.entity_id}" for a in alerts if a.entity_type and a.entity_id)
+        severities = set(alert.severity for alert in alerts)
+
+        # Calculate group strength based on entity diversity and severity
+        entity_diversity = min(1.0, len(entities) / 10.0)
+        severity_factor = 1.0 if 'critical' in severities else 0.8
+        strength = entity_diversity * severity_factor
+
+        insights = (
+            f'{len(alerts)} alerts within {self.time_window_seconds}s window. '
+            f'Affecting {len(entities)} entities. '
+            f'Severity: {", ".join(severities)}. '
+        )
+
+        if len(entities) == 1:
+            insights += 'All alerts affect the same entity - likely local issue.'
+        elif len(entities) >= 3:
+            insights += 'Multiple entities affected - potential cascading failure.'
+
+        common_attributes = {
+            'entity_count': len(entities),
+            'severity_levels': ','.join(severities),
+            'time_window_seconds': self.time_window_seconds,
+        }
+
+        return CorrelationGroup(
+            group_id=f'time-{index}',
+            alerts=alerts,
+            correlation_type='time',
+            strength=strength,
+            common_attributes=common_attributes,
+            insights=insights,
+        )
+
+    def group_by_pattern(self, alerts: List[NormalizedAlert]) -> List[CorrelationGroup]:
+        """
+        Group alerts by pattern similarity.
+
+        Alerts with similar titles, labels, or descriptions are grouped.
+        This helps identify related issues across different entities or times.
+
+        Args:
+            alerts: List of alerts to group
+
+        Returns:
+            List of correlation groups based on pattern
+        """
+        logger.debug('Grouping %d alerts by pattern', len(alerts))
+
+        # Track which alerts have been assigned to groups
+        assigned = set()
+        groups = []
+        group_index = 0
+
+        for i, alert1 in enumerate(alerts):
+            if alert1.fingerprint in assigned:
+                continue
+
+            similar_alerts = [alert1]
+
+            # Find similar alerts
+            for j, alert2 in enumerate(alerts):
+                if i >= j or alert2.fingerprint in assigned:
+                    continue
+
+                similarity = self.calculate_similarity(alert1, alert2)
+                if similarity >= self.similarity_threshold:
+                    similar_alerts.append(alert2)
+
+            # Only create groups with multiple similar alerts
+            if len(similar_alerts) >= 2:
+                # Mark as assigned
+                for alert in similar_alerts:
+                    assigned.add(alert.fingerprint)
+
+                # Find common patterns
+                common_labels = self._find_common_labels(similar_alerts)
+                title_pattern = self._extract_title_pattern(similar_alerts)
+
+                # Strength based on average similarity
+                avg_similarity = sum(
+                    self.calculate_similarity(alert1, a) for a in similar_alerts[1:]
+                ) / len(similar_alerts)
+
+                insights = (
+                    f'{len(similar_alerts)} alerts with similar pattern. '
+                    f'Average similarity: {avg_similarity:.2f}. '
+                    f'Title pattern: "{title_pattern}". '
+                )
+
+                if len(common_labels) > 0:
+                    insights += f'Common labels: {", ".join(list(common_labels.keys())[:5])}.'
+
+                group = CorrelationGroup(
+                    group_id=f'pattern-{group_index}',
+                    alerts=similar_alerts,
+                    correlation_type='pattern',
+                    strength=avg_similarity,
+                    common_attributes={'title_pattern': title_pattern, **common_labels},
+                    insights=insights,
+                )
+                groups.append(group)
+                group_index += 1
+
+        logger.debug('Created %d pattern-based groups', len(groups))
+        return groups
+
+    def calculate_similarity(self, alert1: NormalizedAlert, alert2: NormalizedAlert) -> float:
+        """
+        Calculate similarity score between two alerts.
+
+        Similarity is based on:
+        - Entity match (same entity_type and entity_id)
+        - Label overlap (common labels)
+        - Title similarity (text similarity)
+
+        Returns a score between 0.0 (no similarity) and 1.0 (identical).
+
+        Args:
+            alert1: First alert
+            alert2: Second alert
+
+        Returns:
+            Similarity score between 0.0 and 1.0
+        """
+        # Entity similarity (40% weight)
+        entity_similarity = 0.0
+        if alert1.entity_type and alert1.entity_id and \
+           alert2.entity_type and alert2.entity_id:
+            if alert1.entity_type == alert2.entity_type and alert1.entity_id == alert2.entity_id:
+                entity_similarity = 1.0
+            elif alert1.entity_type == alert2.entity_type:
+                entity_similarity = 0.5
+
+        # Label similarity (40% weight)
+        label_similarity = self._calculate_label_similarity(alert1.labels, alert2.labels)
+
+        # Title similarity (20% weight)
+        title_similarity = self._calculate_text_similarity(alert1.title, alert2.title)
+
+        # Weighted average
+        similarity = (entity_similarity * 0.4) + (label_similarity * 0.4) + (title_similarity * 0.2)
+
+        return min(1.0, max(0.0, similarity))
+
+    def _calculate_label_similarity(self, labels1: Dict[str, str], labels2: Dict[str, str]) -> float:
+        """Calculate Jaccard similarity between two label dictionaries."""
+        if not labels1 or not labels2:
+            return 0.0
+
+        set1 = set(labels1.items())
+        set2 = set(labels2.items())
+
+        if not set1 or not set2:
+            return 0.0
+
+        intersection = len(set1 & set2)
+        union = len(set1 | set2)
+
+        return intersection / union if union > 0 else 0.0
+
+    def _calculate_text_similarity(self, text1: str, text2: str) -> float:
+        """Calculate text similarity using simple word overlap."""
+        if not text1 or not text2:
+            return 0.0
+
+        # Normalize and tokenize
+        words1 = set(re.findall(r'\w+', text1.lower()))
+        words2 = set(re.findall(r'\w+', text2.lower()))
+
+        if not words1 or not words2:
+            return 0.0
+
+        intersection = len(words1 & words2)
+        union = len(words1 | words2)
+
+        return intersection / union if union > 0 else 0.0
+
+    def _find_common_labels(self, alerts: List[NormalizedAlert]) -> Dict[str, str]:
+        """Find labels common to all alerts in a group."""
+        if not alerts:
+            return {}
+
+        common = dict(alerts[0].labels)
+        for alert in alerts[1:]:
+            # Keep only labels that exist in all alerts
+            common = {k: v for k, v in common.items() if k in alert.labels}
+
+        return common
+
+    def _extract_title_pattern(self, alerts: List[NormalizedAlert]) -> str:
+        """Extract common pattern from alert titles."""
+        if not alerts:
+            return ''
+
+        titles = [alert.title for alert in alerts]
+        words_by_position = {}
+
+        for title in titles:
+            words = re.findall(r'\w+', title.lower())
+            for i, word in enumerate(words):
+                if i not in words_by_position:
+                    words_by_position[i] = set()
+                words_by_position[i].add(word)
+
+        # Find words that are the same across all titles
+        common_words = []
+        for i in sorted(words_by_position.keys()):
+            words = words_by_position[i]
+            if len(words) == 1:
+                common_words.append(list(words)[0])
+
+        return ' '.join(common_words[:5]) if common_words else titles[0][:30]
+
+    def _merge_groups(self, group_lists: List[List[CorrelationGroup]]) -> List[CorrelationGroup]:
+        """Merge groups from different correlation strategies."""
+        # Flatten and deduplicate groups
+        seen_fingerprints = set()
+        merged = []
+
+        for groups in group_lists:
+            for group in groups:
+                # Create fingerprint from alert fingerprints in the group
+                group_fingerprint = ''.join(sorted(a.fingerprint for a in group.alerts))
+
+                if group_fingerprint not in seen_fingerprints:
+                    seen_fingerprints.add(group_fingerprint)
+                    merged.append(group)
+
+        # Sort by strength (descending)
+        merged.sort(key=lambda g: g.strength, reverse=True)
+
+        return merged
+
+    def _find_all_related_pairs(self, alerts: List[NormalizedAlert]) -> List[Tuple[str, str, float]]:
+        """Find all pairs of related alerts with their similarity scores."""
+        related_pairs = []
+
+        for i, alert1 in enumerate(alerts):
+            for j, alert2 in enumerate(alerts):
+                if i >= j:
+                    continue
+
+                similarity = self.calculate_similarity(alert1, alert2)
+                if similarity >= self.similarity_threshold:
+                    related_pairs.append((alert1.fingerprint, alert2.fingerprint, similarity))
+
+        # Sort by similarity (descending)
+        related_pairs.sort(key=lambda x: x[2], reverse=True)
+
+        return related_pairs
+
+    def _calculate_statistics(self, alerts: List[NormalizedAlert], groups: List[CorrelationGroup]) -> Dict[str, Any]:
+        """Calculate statistics about the correlation analysis."""
+        if not alerts:
+            return {}
+
+        stats: Dict[str, Any] = {
+            'total_alerts': len(alerts),
+            'total_groups': len(groups),
+            'alerts_in_groups': sum(g.alert_count for g in groups),
+            'alerts_not_grouped': len(alerts) - sum(g.alert_count for g in groups),
+        }
+
+        # Count groups by correlation type
+        correlation_types = {}
+        for group in groups:
+            correlation_types[group.correlation_type] = correlation_types.get(group.correlation_type, 0) + 1
+        stats['correlation_types'] = correlation_types
+
+        # Calculate average group strength
+        if groups:
+            stats['avg_group_strength'] = sum(g.strength for g in groups) / len(groups)
+            stats['max_group_strength'] = max(g.strength for g in groups)
+
+        # Severity distribution
+        severities = {}
+        for alert in alerts:
+            severities[alert.severity] = severities.get(alert.severity, 0) + 1
+        stats['severity_distribution'] = severities
+
+        return stats
+
+    def _generate_insights(self, alerts: List[NormalizedAlert], groups: List[CorrelationGroup]) -> List[str]:
+        """Generate high-level insights about the correlation results."""
+        insights = []
+
+        if not alerts:
+            return insights
+
+        # Group count insight
+        if len(groups) > 0:
+            grouped_alerts = sum(g.alert_count for g in groups)
+            percentage = (grouped_alerts / len(alerts)) * 100
+            insights.append(
+                f'{percentage:.1f}% of alerts ({grouped_alerts}/{len(alerts)}) '
+                f'organized into {len(groups)} correlation groups.'
+            )
+        else:
+            insights.append('No correlation groups detected - alerts appear independent.')
+
+        # Dominant correlation type
+        if groups:
+            type_counts: Dict[str, int] = {}
+            for group in groups:
+                type_counts[group.correlation_type] = type_counts.get(group.correlation_type, 0) + 1
+            dominant_type = max(type_counts, key=lambda k: type_counts[k])
+            insights.append(
+                f'Dominant correlation pattern: {dominant_type} '
+                f'({type_counts[dominant_type]} groups).'
+            )
+
+        # High alert groups
+        large_groups = [g for g in groups if g.alert_count >= 5]
+        if large_groups:
+            insights.append(
+                f'{len(large_groups)} large groups detected (5+ alerts). '
+                f'Investigate these for potential major incidents.'
+            )
+
+        # Critical severity analysis
+        critical_alerts = [a for a in alerts if a.severity == 'critical']
+        if critical_alerts:
+            critical_in_groups = sum(
+                1 for g in groups for a in g.alerts if a.severity == 'critical'
+            )
+            insights.append(
+                f'{len(critical_alerts)} critical alerts, '
+                f'{critical_in_groups} in correlation groups.'
+            )
+
+        return insights

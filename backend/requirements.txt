@@ -1,0 +1,49 @@
+# Django Framework (Python 3.6 compatible)
+Django>=3.2,<3.3
+
+# Django REST Framework
+djangorestframework>=3.12,<3.13
+djangorestframework-simplejwt>=4.0,<5.0
+
+# Database
+psycopg2-binary>=2.8,<3.0
+django-redis>=4.12,<5.0
+
+# Real-time
+channels>=3.0,<4.0
+channels-redis>=3.0,<4.0
+
+# Async Tasks
+celery>=4.4,<5.0
+redis>=3.5,<4.0
+
+# Search
+elasticsearch>=7.0,<8.0
+elasticsearch-dsl>=7.0,<8.0
+
+# API Documentation
+drf-spectacular>=0.21,<1.0
+
+# CORS
+django-cors-headers>=3.7,<4.0
+
+# Security
+django-extensions>=3.1,<4.0
+whitenoise>=5.2,<6.0
+
+# Utilities
+python-dotenv>=0.19,<1.0
+PyYAML>=5.4,<6.0
+python-dateutil>=2.8,<3.0
+
+# HTTP Client
+httpx>=0.22,<1.0
+
+# Testing
+pytest>=7.0,<8.0
+pytest-django>=4.4,<5.0
+pytest-cov>=3.0,<4.0
+factory-boy>=3.2,<4.0
+
+# Development
+ipython>=7.0,<8.0

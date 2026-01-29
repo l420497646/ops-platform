@@ -1,0 +1,84 @@
+# =============================================================================
+# AI Ops Platform - Minimal Backend Dockerfile
+# 智能运维平台 - 简化版后端 Dockerfile
+# =============================================================================
+# 
+# 功能描述 / Function Description:
+# - 仅安装必要的依赖 / Installs only necessary dependencies
+# - 支持MySQL数据库驱动 / Supports MySQL database driver
+# - 生产环境优化 / Production optimized
+#
+# @author AI Ops Team
+# @version 1.0.0
+# @license MIT
+# @copyright 2024 AI Ops Platform
+#
+
+# ============================================
+# Build Stage
+# ============================================
+FROM python:3.10-slim AS builder
+
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV PIP_NO_CACHE_DIR=1
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    default-libmysqlclient-dev \
+    libpq-dev \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set work directory
+WORKDIR /build
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+RUN pip install -r requirements.txt -t /install
+
+# ============================================
+# Production Stage
+# ============================================
+FROM python:3.10-slim
+
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV DJANGO_SETTINGS_MODULE=ops_platform.settings
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    default-libmysqlclient-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy installed packages from builder
+COPY --from=builder /install /usr/local/lib/python3.10/site-packages
+
+# Set work directory
+WORKDIR /app
+
+# Create non-root user
+RUN useradd --create-home --shell /bin/bash appuser
+
+# Copy application code
+COPY --chown=appuser:appuser . .
+
+# Change ownership
+RUN chown -R appuser:appuser /app
+
+# Switch to non-root user
+USER appuser
+
+# Expose port
+EXPOSE 8000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/alerts/health/')" || exit 1
+
+# Start command
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "4", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "ops_platform.wsgi:application"]
