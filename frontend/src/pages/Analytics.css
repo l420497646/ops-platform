@@ -1,0 +1,149 @@
+.analytics-page {
+  max-width: 1400px;
+  margin: 0 auto;
+  color: #333;
+}
+
+/* ========== 深色主题 ========== */
+body.dark-theme .analytics-page {
+  color: #e2e8f0;
+}
+
+body.dark-theme .page-header h1 {
+  color: #f1f5f9;
+}
+
+.page-header {
+  margin-bottom: 24px;
+}
+
+.page-header h1 {
+  font-size: 1.8rem;
+  color: #1a1a2e;
+  margin: 0 0 8px 0;
+}
+
+.page-header p {
+  color: #666;
+  margin: 0;
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+}
+
+@media (max-width: 1024px) {
+  .analytics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.analytics-card {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  padding: 20px;
+}
+
+.analytics-card h3 {
+  margin: 0 0 16px 0;
+  font-size: 1rem;
+  color: #333;
+}
+
+.chart-placeholder {
+  height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f8f9fa;
+  border-radius: 8px;
+  color: #666;
+}
+
+.placeholder-text {
+  font-size: 0.85rem;
+  color: #999;
+  margin-top: 8px;
+}
+
+.health-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.metric {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.metric-label {
+  width: 100px;
+  font-size: 0.9rem;
+  color: #666;
+}
+
+.metric-bar {
+  flex: 1;
+  height: 8px;
+  background: #e0e0e0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.metric-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s;
+}
+
+.metric-value {
+  width: 50px;
+  text-align: right;
+  font-weight: 500;
+  color: #333;
+}
+
+/* ========== 深色主题 ========== */
+body.dark-theme .page-header h1 {
+  color: #f1f5f9;
+}
+
+body.dark-theme .page-header p {
+  color: #94a3b8;
+}
+
+body.dark-theme .analytics-card {
+  background: #1e293b;
+  border: 1px solid #334155;
+}
+
+body.dark-theme .analytics-card h3 {
+  color: #e2e8f0;
+}
+
+body.dark-theme .chart-placeholder {
+  background: #0f172a;
+  color: #94a3b8;
+}
+
+body.dark-theme .placeholder-text {
+  color: #64748b;
+}
+
+body.dark-theme .metric-label {
+  color: #94a3b8;
+}
+
+body.dark-theme .metric-bar {
+  background: #334155;
+}
+
+body.dark-theme .metric-value {
+  color: #e2e8f0;
+}

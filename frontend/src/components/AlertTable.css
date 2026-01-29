@@ -1,0 +1,145 @@
+.alert-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.alert-table.compact .alert-row {
+  padding: 12px;
+}
+
+.alert-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.alert-row:hover {
+  background: #f0f0f0;
+}
+
+.alert-severity {
+  padding: 4px 8px;
+  border-radius: 4px;
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.alert-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.alert-title {
+  display: block;
+  color: #1a1a2e;
+  text-decoration: none;
+  font-weight: 500;
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alert-title:hover {
+  color: #667eea;
+}
+
+.alert-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.8rem;
+  color: #666;
+}
+
+.alert-source {
+  background: #e0e7ff;
+  color: #4338ca;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.alert-time {
+  color: #999;
+}
+
+.alert-status {
+  padding: 4px 8px;
+  border-radius: 4px;
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.alert-table-loading,
+.alert-table-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  color: #666;
+}
+
+.loading-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #e0e0e0;
+  border-top-color: #667eea;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 12px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.empty-icon {
+  font-size: 2rem;
+  margin-bottom: 8px;
+}
+
+/* ========== 深色主题 ========== */
+body.dark-theme .alert-row {
+  background: #1e293b;
+  border: 1px solid #334155;
+}
+
+body.dark-theme .alert-row:hover {
+  background: #334155;
+}
+
+body.dark-theme .alert-title {
+  color: #e2e8f0;
+}
+
+body.dark-theme .alert-title:hover {
+  color: #818cf8;
+}
+
+body.dark-theme .alert-meta {
+  color: #94a3b8;
+}
+
+body.dark-theme .alert-source {
+  background: #334155;
+  color: #e2e8f0;
+}
+
+body.dark-theme .alert-time {
+  color: #64748b;
+}
+
+body.dark-theme .alert-table-loading,
+body.dark-theme .alert-table-empty {
+  color: #94a3b8;
+}

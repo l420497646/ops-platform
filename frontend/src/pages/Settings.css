@@ -1,0 +1,245 @@
+.settings-page {
+  max-width: 800px;
+  margin: 0 auto;
+  color: #333;
+}
+
+/* ========== 深色主题 ========== */
+body.dark-theme .settings-page {
+  color: #e2e8f0;
+}
+
+body.dark-theme .page-header h1 {
+  color: #f1f5f9;
+}
+
+.page-header {
+  margin-bottom: 24px;
+}
+
+.page-header h1 {
+  font-size: 1.8rem;
+  color: #1a1a2e;
+  margin: 0 0 8px 0;
+}
+
+.page-header p {
+  color: #666;
+  margin: 0;
+}
+
+.settings-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.settings-section {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  padding: 24px;
+}
+
+.settings-section h2 {
+  margin: 0 0 20px 0;
+  font-size: 1.1rem;
+  color: #333;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.setting-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid #f8f8f8;
+}
+
+.setting-item:last-child {
+  border-bottom: none;
+}
+
+.setting-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.setting-label label {
+  color: #333;
+  font-size: 0.95rem;
+}
+
+.setting-input {
+  width: 180px;
+  padding: 10px 12px;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  background: white;
+  color: #333;
+}
+
+.setting-item.toggle {
+  display: flex;
+  justify-content: space-between;
+}
+
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.toggle-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  transition: 0.3s;
+  border-radius: 24px;
+}
+
+.toggle-slider:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: 0.3s;
+  border-radius: 50%;
+}
+
+input:checked + .toggle-slider {
+  background-color: #667eea;
+}
+
+input:checked + .toggle-slider:before {
+  transform: translateX(24px);
+}
+
+input:disabled + .toggle-slider {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.setting-hint {
+  font-size: 0.75rem;
+  color: #999;
+}
+
+.setting-warning {
+  display: block;
+  font-size: 0.75rem;
+  color: #f59e0b;
+  margin-top: 4px;
+}
+
+.setting-value {
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.setting-value.saved {
+  color: #10b981;
+}
+
+.setting-value.unsaved {
+  color: #f59e0b;
+}
+
+.btn-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 深色主题 */
+body.dark-theme {
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+body.dark-theme .page-header h1 {
+  color: #f1f5f9;
+}
+
+body.dark-theme .page-header p {
+  color: #94a3b8;
+}
+
+body.dark-theme .settings-section {
+  background: #1e293b;
+  border: 1px solid #334155;
+}
+
+body.dark-theme .settings-section h2 {
+  color: #f1f5f9;
+  border-bottom-color: #334155;
+}
+
+body.dark-theme .setting-item {
+  border-bottom-color: #334155;
+}
+
+body.dark-theme .setting-label label {
+  color: #e2e8f0;
+}
+
+body.dark-theme .setting-hint {
+  color: #64748b;
+}
+
+body.dark-theme .setting-input {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+body.dark-theme .setting-value {
+  color: #94a3b8;
+}
+
+body.dark-theme .setting-value.saved {
+  color: #10b981;
+}
+
+body.dark-theme .setting-value.unsaved {
+  color: #f59e0b;
+}
+
+body.dark-theme .btn-secondary {
+  background: #334155;
+  color: #e2e8f0;
+  border-color: #475569;
+}
+
+body.dark-theme .btn-secondary:hover {
+  background: #475569;
+}
+
+body.dark-theme .btn-disabled {
+  background: #334155;
+  color: #64748b;
+  border-color: #475569;
+}

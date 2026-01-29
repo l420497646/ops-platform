@@ -1,0 +1,63 @@
+.stat-card {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+.stat-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-title {
+  font-size: 0.85rem;
+  color: #666;
+  margin-bottom: 4px;
+}
+
+.stat-value {
+  font-size: 1.8rem;
+  font-weight: bold;
+  color: #1a1a2e;
+}
+
+.stat-trend {
+  font-size: 0.8rem;
+  margin-top: 4px;
+}
+
+.stat-trend.positive {
+  color: #10b981;
+}
+
+.stat-trend.negative {
+  color: #ef4444;
+}
+
+/* ========== 深色主题 ========== */
+body.dark-theme .stat-card {
+  background: #1e293b;
+  border: 1px solid #334155;
+}
+
+body.dark-theme .stat-title {
+  color: #94a3b8;
+}
+
+body.dark-theme .stat-value {
+  color: #f1f5f9;
+}
