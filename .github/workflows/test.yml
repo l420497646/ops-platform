@@ -1,0 +1,86 @@
+name: Test Suite
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python 3.10
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+
+    - name: Install backend dependencies
+      working-directory: ./backend
+      run: |
+        pip install -r requirements.txt
+
+    - name: Run backend tests
+      working-directory: ./backend
+      run: |
+        pytest --cov=alerts --cov=ai_analysis --cov=integrations --cov-fail-under=80 --cov-report=xml --cov-report=html
+
+    - name: Upload backend coverage
+      uses: actions/upload-artifact@v3
+      with:
+        name: backend-coverage
+        path: backend/htmlcov/
+
+    - name: Set up Node.js 18
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+
+    - name: Install frontend dependencies
+      working-directory: ./frontend
+      run: npm ci
+
+    - name: Install Playwright browsers
+      working-directory: ./frontend
+      run: npx playwright install --with-deps chromium
+
+    - name: Run E2E tests
+      working-directory: ./frontend
+      run: npx playwright test --headed=false --project=chromium
+
+    - name: Upload E2E test results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: e2e-results
+        path: frontend/playwright-report/
+
+    - name: Run performance benchmarks
+      working-directory: ./backend
+      run: pytest tests/performance/test_api_benchmark.py --benchmark-only --benchmark-json=benchmark_results.json
+
+    - name: Upload benchmark results
+      uses: actions/upload-artifact@v3
+      with:
+        name: benchmark-results
+        path: benchmark_results.json
+
+    - name: Prepare test data
+      working-directory: ./backend
+      run: python3 manage.py prepare_test_data --count=100
+
+    - name: Run load test
+      working-directory: ./backend
+      run: |
+        locust -f tests/performance/load_test.py --headless -u 10 -r 10 -t 30s --csv=load-test-results
+
+    - name: Upload load test results
+      uses: actions/upload-artifact@v3
+      with:
+        name: load-test-results
+        path: load-test-results_stats.csv
