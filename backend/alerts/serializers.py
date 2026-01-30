@@ -25,23 +25,23 @@ class AlertSerializer(serializers.ModelSerializer):
     """Serializer for Alert model."""
     is_active = serializers.BooleanField(read_only=True)
     duration_seconds = serializers.SerializerMethodField()
-    
+
     class Meta:
         model = Alert
         fields = [
             'id', 'fingerprint', 'source', 'source_id', 'title', 'description',
             'severity', 'status', 'entity_type', 'entity_id',
             'starts_at', 'ends_at', 'acknowledged_at', 'acknowledged_by',
-            'labels', 'annotations', 'raw_data',
+            'labels', 'annotations',
             'ai_classification', 'ai_confidence', 'ai_root_cause',
-            'ai_summary', 'correlation_group_id',
+            'ai_summary', 'ai_correlation_group',
             'is_active', 'duration_seconds',
             'created_at', 'updated_at',
         ]
         read_only_fields = [
             'id', 'fingerprint', 'created_at', 'updated_at',
             'ai_classification', 'ai_confidence', 'ai_root_cause',
-            'ai_summary', 'correlation_group_id',
+            'ai_summary', 'ai_correlation_group',
         ]
     
     def get_duration_seconds(self, obj):
@@ -55,13 +55,13 @@ class AlertSerializer(serializers.ModelSerializer):
 
 class AlertCreateSerializer(serializers.ModelSerializer):
     """Serializer for creating alerts via webhook."""
-    
+
     class Meta:
         model = Alert
         fields = [
             'source', 'source_id', 'title', 'description',
             'severity', 'status', 'entity_type', 'entity_id',
-            'starts_at', 'ends_at', 'labels', 'annotations', 'raw_data',
+            'starts_at', 'ends_at', 'labels', 'annotations',
         ]
     
     def validate_severity(self, value):
