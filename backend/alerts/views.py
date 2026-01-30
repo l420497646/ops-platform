@@ -78,7 +78,10 @@ class AlertViewSet(viewsets.ModelViewSet):
     def acknowledge(self, request, pk=None):
         """Acknowledge an alert."""
         alert = self.get_object()
-        alert.acknowledge(request.user)
+        alert.status = 'acknowledged'
+        alert.acknowledged_at = timezone.now()
+        alert.acknowledged_by = request.user
+        alert.save()
         return Response(AlertSerializer(alert).data)
 
     @action(detail=False, methods=['post'])
@@ -278,7 +281,6 @@ class BaseWebhookView(views.APIView):
                     'ends_at': na.ends_at,
                     'labels': na.labels,
                     'annotations': na.annotations,
-                    'raw_data': na.raw_data,
                 }
             )
             alerts.append(alert)

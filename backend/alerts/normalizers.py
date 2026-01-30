@@ -16,6 +16,7 @@ AI Ops Platform - Alert Normalizer
 @copyright 2024 AI Ops Platform
 """
 
+import json
 import logging
 import uuid
 from datetime import datetime
@@ -363,6 +364,86 @@ class HuaweiTransformer(BaseTransformer):
         return datetime.utcnow()
 
 
+class GenericTransformer(BaseTransformer):
+    """Transformer for generic JSON alerts."""
+
+    SEVERITY_MAP = {
+        'critical': 'critical',
+        'warning': 'warning',
+        'info': 'info',
+        'unknown': 'unknown',
+    }
+
+    STATUS_MAP = {
+        'firing': 'firing',
+        'pending': 'pending',
+        'resolved': 'resolved',
+        'acknowledged': 'acknowledged',
+        'unknown': 'unknown',
+    }
+
+    def can_transform(self, alert_data: Dict[str, Any]) -> bool:
+        """Check if data is generic format."""
+        return True  # Generic transformer can handle any data
+
+    def transform(self, alert_data: Dict[str, Any]) -> NormalizedAlert:
+        """Transform generic alert to NormalizedAlert."""
+        labels = alert_data.get('labels', {})
+        annotations = alert_data.get('annotations', {})
+
+        # Generate fingerprint from all data
+        fingerprint = self._generate_fingerprint(alert_data)
+
+        severity = self._map_severity(alert_data.get('severity', 'unknown'))
+        status = self._map_status(alert_data.get('status', 'firing'))
+
+        starts_at = self._parse_datetime(alert_data.get('starts_at'))
+        ends_at = self._parse_datetime(alert_data.get('ends_at'))
+
+        return NormalizedAlert(
+            id=str(uuid.uuid4()),
+            fingerprint=fingerprint,
+            source='generic',
+            source_id=alert_data.get('source_id', fingerprint),
+            title=alert_data.get('title', 'Generic Alert'),
+            description=alert_data.get('description', ''),
+            severity=severity,
+            status=status,
+            entity_type=alert_data.get('entity_type', ''),
+            entity_id=alert_data.get('entity_id', ''),
+            starts_at=starts_at,
+            ends_at=ends_at,
+            labels=dict(labels),
+            annotations=dict(annotations),
+            raw_data=alert_data,
+        )
+
+    def _generate_fingerprint(self, alert_data: Dict[str, Any]) -> str:
+        """Generate fingerprint from alert data."""
+        import hashlib
+        content = json.dumps(alert_data, sort_keys=True)
+        return hashlib.sha1(content.encode()).hexdigest()[:16]
+
+    def _map_severity(self, severity: str) -> str:
+        """Map generic severity."""
+        return self.SEVERITY_MAP.get(severity.lower(), 'unknown')
+
+    def _map_status(self, status: str) -> str:
+        """Map generic status."""
+        return self.STATUS_MAP.get(status.lower(), 'firing')
+
+    def _parse_datetime(self, dt_str: Optional[str]) -> datetime:
+        """Parse datetime."""
+        if not dt_str:
+            return datetime.utcnow()
+        try:
+            if dt_str.endswith('Z'):
+                dt_str = dt_str[:-1] + '+00:00'
+            return datetime.fromisoformat(dt_str.replace('+00:00', ''))
+        except (ValueError, AttributeError):
+            return datetime.utcnow()
+
+
 class AlertNormalizer:
     """Main normalizer that coordinates transformers."""
 
@@ -371,6 +452,7 @@ class AlertNormalizer:
             PrometheusTransformer(),
             GrafanaTransformer(),
             HuaweiTransformer(),
+            GenericTransformer(),
         ]
 
     def normalize(self, alert_data: Dict[str, Any], source: Optional[str] = None) -> Optional[NormalizedAlert]:
@@ -423,6 +505,7 @@ class AlertNormalizer:
             'prometheus': PrometheusTransformer,
             'grafana': GrafanaTransformer,
             'huawei_cloud': HuaweiTransformer,
+            'generic': GenericTransformer,
         }
         transformer_class = source_map.get(source.lower())
         return transformer_class() if transformer_class else None
