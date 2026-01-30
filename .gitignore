@@ -148,3 +148,7 @@ rabbitmq_data/
 *.local
 *.dev
 *.test
+
+# Playwright test reports
+playwright-report/
+test-results/
