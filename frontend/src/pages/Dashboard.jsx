@@ -82,34 +82,34 @@ function Dashboard() {
         <p>实时监控系统状态和告警信息</p>
       </div>
 
-      <div className="stats-grid">
+      <div className="stats-grid" data-testid="dashboard-stats-grid">
         {statCards.map((stat, index) => (
           <StatCard key={index} {...stat} />
         ))}
       </div>
 
       <div className="dashboard-grid">
-        <div className="dashboard-card">
-          <div className="card-header">
+        <div className="dashboard-card" data-testid="dashboard-card-chart">
+          <div className="card-header" data-testid="card-header-chart">
             <h3>实时告警分布</h3>
           </div>
-          <div className="card-body">
-            <SeverityChart data={stats?.by_severity || {}} />
+          <div className="card-body" data-testid="card-header-table">
+            <SeverityChart data-testid="severity-chart"> data={stats?.by_severity || {}} />
           </div>
         </div>
 
-        <div className="dashboard-card">
-          <div className="card-header">
+        <div className="dashboard-card" data-testid="dashboard-card-chart">
+          <div className="card-header" data-testid="card-header-chart">
             <h3>最新告警</h3>
             <Link to="/alerts" className="view-all">查看全部 →</Link>
           </div>
-          <div className="card-body">
-            <AlertTable alerts={recentAlerts} loading={loading} compact />
+          <div className="card-body" data-testid="card-header-table">
+             data-testid="alert-table"> alerts={recentAlerts} loading={loading} compact />
           </div>
         </div>
       </div>
 
-      <div className="quick-actions">
+      <div className="quick-actions" data-testid="dashboard-quick-actions">
         <h3>快捷操作</h3>
         <div className="actions-grid">
           <Link to="/alerts" className="action-card">
