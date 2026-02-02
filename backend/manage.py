@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# -*- coding: utf-8 -*-
 """
 AI Ops Platform - Django管理工具
 AI Ops Platform - Django Management Utility

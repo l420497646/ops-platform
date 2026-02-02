@@ -25,10 +25,36 @@ const sourceTypes = [
   { value: 'huawei_cloud', label: 'Huawei Cloud', icon: '☁️' },
 ];
 
+// 数据源配置模板
+const configTemplates = {
+  prometheus: {
+    base_url: 'http://alertmanager:9093',
+    api_version: 'v2',
+    verify_ssl: true,
+    timeout: 10,
+  },
+  grafana: {
+    base_url: 'http://grafana:3000',
+    api_token: 'your-grafana-api-token',
+    org_id: 1,
+    folder_uid: 'alerts',
+    verify_ssl: true,
+  },
+  huawei_cloud: {
+    region: 'cn-north-4',
+    access_key: 'your-access-key',
+    secret_key: 'your-secret-key',
+    project_id: 'your-project-id',
+    endpoint: 'https://ces.cn-north-4.myhuaweicloud.com',
+  },
+};
+
 function Integration() {
   const [integrations, setIntegrations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [configJson, setConfigJson] = useState('{}');
+  const [jsonError, setJsonError] = useState('');
   const [formData, setFormData] = useState({
     name: '',
     source_type: 'prometheus',
@@ -43,7 +69,16 @@ function Integration() {
   const loadIntegrations = async () => {
     try {
       const response = await integrationsAPI.list();
-      setIntegrations(response.data.results || []);
+      // 后端返回对象格式，需要转换为数组
+      const data = response.data;
+      const integrationList = Object.entries(data).map(([key, value]) => ({
+        id: value.id || key,
+        source_type: key,
+        name: value.name || sourceTypes.find(s => s.value === key)?.label || key,
+        is_enabled: value.enabled !== false,
+        ...value
+      }));
+      setIntegrations(integrationList);
     } catch (error) {
       console.error('Failed to load integrations:', error);
       setIntegrations([]);
@@ -54,10 +89,24 @@ function Integration() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // 验证 JSON 格式
     try {
-      await integrationsAPI.create(formData);
+      JSON.parse(configJson);
+    } catch (err) {
+      setJsonError('JSON 格式错误: ' + err.message);
+      return;
+    }
+    
+    try {
+      await integrationsAPI.create({
+        ...formData,
+        config: JSON.parse(configJson),
+      });
       setShowModal(false);
       setFormData({ name: '', source_type: 'prometheus', config: {}, is_enabled: true });
+      setConfigJson('{}');
+      setJsonError('');
       loadIntegrations();
     } catch (error) {
       console.error('Failed to create integration:', error);
@@ -86,6 +135,43 @@ function Integration() {
     }
   };
 
+  const handleConfigChange = (e) => {
+    const value = e.target.value;
+    setConfigJson(value);
+    try {
+      const parsed = JSON.parse(value);
+      setFormData({ ...formData, config: parsed });
+      setJsonError('');
+    } catch (err) {
+      setJsonError('JSON 格式错误');
+    }
+  };
+
+  // 重置为当前数据源的默认模板
+  const resetToTemplate = () => {
+    const template = configTemplates[formData.source_type] || {};
+    setConfigJson(JSON.stringify(template, null, 2));
+    setFormData({ ...formData, config: template });
+    setJsonError('');
+  };
+
+  // 切换数据源类型时自动填充模板
+  const handleSourceTypeChange = (e) => {
+    const newType = e.target.value;
+    const template = configTemplates[newType] || {};
+    setConfigJson(JSON.stringify(template, null, 2));
+    setFormData({ ...formData, source_type: newType, config: template });
+    setJsonError('');
+  };
+
+  const openModal = () => {
+    const defaultTemplate = configTemplates.prometheus || {};
+    setFormData({ name: '', source_type: 'prometheus', config: defaultTemplate, is_enabled: true });
+    setConfigJson(JSON.stringify(defaultTemplate, null, 2));
+    setJsonError('');
+    setShowModal(true);
+  };
+
   const getSourceInfo = (type) => sourceTypes.find(s => s.value === type) || { label: type, icon: '❓' };
 
   return (
@@ -95,7 +181,7 @@ function Integration() {
           <h1>集成管理</h1>
           <p>配置和管理告警数据源集成</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowModal(true)}>
+        <button className="btn btn-primary" onClick={openModal}>
           添加集成
         </button>
       </div>
@@ -162,7 +248,7 @@ function Integration() {
                 <label>数据源类型</label>
                 <select
                   value={formData.source_type}
-                  onChange={(e) => setFormData({ ...formData, source_type: e.target.value })}
+                  onChange={handleSourceTypeChange}
                 >
                   {sourceTypes.map((type) => (
                     <option key={type.value} value={type.value}>
@@ -172,16 +258,20 @@ function Integration() {
                 </select>
               </div>
               <div className="form-group">
-                <label>配置 (JSON)</label>
+                <label>
+                  配置 (JSON)
+                  <button type="button" className="btn-link" onClick={resetToTemplate}>
+                    重置模板
+                  </button>
+                </label>
                 <textarea
-                  value={JSON.stringify(formData.config, null, 2)}
-                  onChange={(e) => {
-                    try {
-                      setFormData({ ...formData, config: JSON.parse(e.target.value) });
-                    } catch {}
-                  }}
-                  rows={6}
+                  value={configJson}
+                  onChange={handleConfigChange}
+                  rows={8}
+                  className={jsonError ? 'error' : ''}
                 />
+                {jsonError && <span className="error-message">{jsonError}</span>}
+                <small>修改配置或点击"重置模板"恢复默认配置</small>
               </div>
               <div className="form-actions">
                 <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>

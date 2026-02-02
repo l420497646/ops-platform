@@ -84,21 +84,14 @@ export const aiAPI = {
 };
 
 // ==================== 集成管理 API / Integration Management API ====================
-/**
- * 集成配置管理接口 / Integration Configuration Management
- * 
- * 支持的集成类型 / Supported Integration Types:
- * - prometheus: Prometheus Alertmanager
- * - grafana: Grafana Alerting
- * - huawei_cloud: Huawei Cloud CES
- */
 export const integrationsAPI = {
-  list: () => api.get('/integrations/'),
-  get: (id) => api.get(`/integrations/${id}/`),
-  create: (data) => api.post('/integrations/', data),
-  update: (id, data) => api.patch(`/integrations/${id}/`, data),
-  delete: (id) => api.delete(`/integrations/${id}/`),
-  test: (id) => api.post(`/integrations/${id}/test/`),
+  // 集成源管理
+  list: () => api.get('/integrations/sources/'),
+  get: (id) => api.get(`/integrations/sources/${id}/`),
+  create: (data) => api.post('/integrations/sources/', data),
+  update: (id, data) => api.patch(`/integrations/sources/${id}/`, data),
+  delete: (id) => api.delete(`/integrations/sources/${id}/`),
+  test: (data) => api.post('/integrations/sources/test/', data),
 };
 
 // ==================== 健康检查 / Health Check ====================

@@ -219,6 +219,41 @@ input:checked + .toggle-slider:before {
 
 .form-group textarea {
   font-family: monospace;
+  text-align: left;
+}
+
+.form-group textarea.error {
+  border-color: #ef4444;
+  background-color: #fef2f2;
+}
+
+.form-group .error-message {
+  color: #ef4444;
+  font-size: 0.85rem;
+  margin-top: 4px;
+  display: block;
+}
+
+.form-group small {
+  color: #666;
+  font-size: 0.8rem;
+  margin-top: 4px;
+  display: block;
+}
+
+.form-group .btn-link {
+  background: none;
+  border: none;
+  color: #667eea;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0;
+  margin-left: 12px;
+  text-decoration: underline;
+}
+
+.form-group .btn-link:hover {
+  color: #5a6fd6;
 }
 
 .form-actions {
